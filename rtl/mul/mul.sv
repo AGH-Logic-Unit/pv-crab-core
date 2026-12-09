@@ -10,6 +10,8 @@ module mul (
   input logic [63:0] operand_b_i,
   input logic [ 2:0] operator_i,
 
+  input t__exe_headers disp_headers_i,
+
 
   output logic disp_ready_o,
   output logic wb_valid_o,
@@ -18,19 +20,10 @@ module mul (
 );
   import mul_pkg::*;
 
-  logic [64:0] operand_a_reg, operand_b_reg;
-  logic [2:0] operator_reg, operator_reg2;
-  logic [32:0] operand_a_h, operand_b_h;
-  logic [31:0] operand_a_l, operand_b_l;
-  logic [32:0] operand_a_h_reg, operand_b_h_reg;
-  logic [31:0] operand_a_l_reg, operand_b_l_reg;
-  logic [64:0] mul_stg_2, mul_stg_3;
-  logic [63:0] mul_stg_4;
-  logic [64:0] mul_stg_2_reg, mul_stg_3_reg;
-  logic [63:0] mul_stg_4_reg;
-  logic [65:0] mul_stg_1, mul_stg_1_reg;
-  logic [129:0] result;
-  logic sign_a, sign_b;
+  logic [64:0] operand_a_reg, operand_b_reg, operand_a_reg_2, operand_b_reg_2;
+  logic [2:0] operator_reg, operator_reg2, operator_reg3;
+  logic [127:0] result, result_reg;
+
 
 
   //EX1
@@ -40,8 +33,6 @@ module mul (
       operand_a_reg <= '0;
       operand_b_reg <= '0;
       operator_reg  <= '0;
-      sign_a        <= 0;
-      sign_b        <= 0;
 
     end else begin
       operator_reg <= operator_i;
@@ -63,80 +54,46 @@ module mul (
   end
 
 
-  always_comb begin
-    operand_a_l = operand_a_reg[31:0];
-    operand_a_h = operand_a_reg[64:32];
-
-    operand_b_l = operand_b_reg[31:0];
-    operand_b_h = operand_b_reg[64:32];
-  end
 
   //EX2
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      operand_a_h_reg <= '0;
-      operand_a_l_reg <= '0;
-      operand_b_h_reg <= '0;
-      operand_b_l_reg <= '0;
+      operand_a_reg_2 <= '0;
+      operand_b_reg_2 <= '0;
       operator_reg2   <= '0;
     end else begin
-      operand_a_h_reg <= operand_a_h;
-      operand_a_l_reg <= operand_a_l;
-      operand_b_h_reg <= operand_b_h;
-      operand_b_l_reg <= operand_b_l;
+      operand_a_reg_2 <= operand_a_reg;
+      operand_b_reg_2 <= operand_b_reg;
       operator_reg2   <= operator_reg;
     end
   end
 
   always_comb begin
-    mul_stg_1 = $signed(operand_a_h_reg) * $signed(operand_b_h_reg);
-    mul_stg_2 = $signed(operand_a_h_reg) * operand_b_l_reg;
-    mul_stg_3 = operand_a_l_reg * $signed(operand_b_h_reg);
-    mul_stg_4 = operand_a_l_reg * operand_b_l_reg;
-
-    mul_stg_1 = mul_stg_1 << 64;
+    result = operand_a_reg_2 * operand_b_reg_2;
   end
 
   //EX3
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      mul_stg_1_reg <= '0;
-      mul_stg_2_reg <= '0;
-      mul_stg_3_reg <= '0;
-      mul_stg_4_reg <= '0;
-
+      result_reg <= 0;
     end else begin
-      mul_stg_1_reg <= mul_stg_1;
-      mul_stg_2_reg <= mul_stg_2;
-      mul_stg_3_reg <= mul_stg_3;
-      mul_stg_4_reg <= mul_stg_4;
-
+      result_reg <= result;
     end
   end
 
   always_comb begin
-    result = mul_stg_2_reg + mul_stg_3_reg;
-    result = result << 32;
-    result = result + mul_stg_1_reg + mul_stg_4_reg;
-
-    unique case (operator_reg2)
+    unique case (operator_reg3)
       MUL: begin
-        wb_result_o = result[63:0];
+        wb_result_o = result_reg[63:0];
       end
       MULW: begin
-        wb_result_o[31:0]  = result[31:0];
-        wb_result_o[63:32] = {32{result[32]}};
+        wb_result_o[31:0]  = result_reg[31:0];
+        wb_result_o[63:32] = {32{result_reg[32]}};
       end
-      MULHU: begin
-        wb_result_o = result[127:64];
-      end
-      MULH: begin
-        wb_result_o = result[127:64];
-      end
-      MULHSU: begin
-        wb_result_o = result[127:64];
+      default: begin
+        wb_result_o = result_reg[127:64];
       end
     endcase
   end
